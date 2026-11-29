@@ -46,7 +46,11 @@ jobs:
                   continue
           else:
               raise ValueError("Unknown encoding")
-          dialect = csv.Sniffer().sniff(decoded[:8192], delimiters=";,\t")
+          print("encoding:", encoding, "first physical lines:", repr(decoded.splitlines()[:5]))
+          for delimiter in (";", ",", "\t", "|"):
+              rows = list(csv.reader(io.StringIO(decoded), delimiter=delimiter))
+              print("delimiter:", repr(delimiter), "rows:", len(rows), "column counts:", sorted({len(row) for row in rows}))
+          raise SystemExit(0)
           rows = list(csv.reader(io.StringIO(decoded), dialect, strict=True))
           print("encoding:", encoding, "delimiter:", repr(dialect.delimiter))
           print("rows:", len(rows), "column counts:", sorted({len(row) for row in rows}))
