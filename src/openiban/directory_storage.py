@@ -235,7 +235,7 @@ def lookup_directory(
             "source_url": "https://www.nbp.pl/" if country == "PL" else version["source_url"],
             "imported_at": version["imported_at"],
         }
-        if country in ("NL", "PL"):
+        if country in ("NL", "PL", "CH"):
             from openiban.directory_updates import NL_DISCLAIMER
 
             checked = (

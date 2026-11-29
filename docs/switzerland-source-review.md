@@ -80,3 +80,23 @@ Inspect `Valid on` on every new download, the full source, changed/removed rows
 and usage basis before activation. A future import may be staged, but activation
 is rejected before its validity start. Fetching tomorrow may return a different
 snapshot. No scheduled automatic activation is introduced.
+
+## Scheduled CH release
+
+The CH release uses openiban update-ch and the shared snapshot updater.
+It accepts 500–3,000 identifiers and requires manual review for changes above
+10% of the complete stored records, including successor and address fields.
+A future SIX effective date creates a staged version. The daily run activates
+it only when that date is reached and it is still the official downloaded file.
+Source-date regression is rejected. Downloads refresh checked_at only after
+successful validation and activation. After seven calendar days without a
+successful check of the active version, API bank data is withheld as stale.
+
+Install deployment/switzerland/openiban-ch-update.service and its timer using
+the same installed release executable and service account as the API.
+The timer runs daily at 07:00 Europe/Berlin with up to 30 minutes of jitter.
+SIX attribution and its download URL are returned in dataset metadata.
+The live file checked on 29 November 2026 contains 1,164 identifiers, including
+26 concatenated codes, and has an effective date of 30 November 2026.
+The current download therefore cannot bootstrap an active CH directory on
+29 November. Wait for its effective date before enabling public CH service.

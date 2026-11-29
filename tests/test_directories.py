@@ -251,7 +251,7 @@ def test_stage_activation_idempotency_and_country_isolation(engine, tmp_path, co
     activate_directory(engine, country, result["version"], review_note="Synthetic source review")
     code = parse_directory(country, content(country)).records[0].bank_code
     info, bank = lookup_directory(engine, country, code)
-    if country in ("NL", "PL"):
+    if country in ("NL", "PL", "CH"):
         assert info["status"] == "expired" and bank is None
     else:
         assert bank["name"].startswith("Synthetic Bank")
@@ -368,7 +368,7 @@ def test_international_mod97_and_local_bank_api(engine, tmp_path, country):
         assert response["iban_valid"] and response["bank_lookup_status"] == "unavailable"
         activate_directory(engine, country, version, review_note="Synthetic source test")
         response = client.post("/v1/validate", json={"iban": value}).json()
-        if country in ("NL", "PL"):
+        if country in ("NL", "PL", "CH"):
             assert response["bank_lookup_status"] == "stale"
         else:
             assert response["bank_lookup_status"] == "found"
@@ -403,6 +403,18 @@ def test_deleted_swiss_iid_does_not_redirect_iban(engine, tmp_path):
         "version"
     ]
     activate_directory(engine, "CH", version, review_note="Reviewed")
+    from datetime import UTC, datetime
+
+    from sqlalchemy import insert
+
+    from openiban.directory_storage import checks
+
+    with engine.begin() as conn:
+        conn.execute(
+            insert(checks).values(
+                country="CH", dataset_id=version, checked_at=datetime.now(UTC).isoformat()
+            )
+        )
     with TestClient(create_app(engine)) as client:
         result = client.post("/v1/validate", json={"iban": iban("CH", "30100" + "0" * 12)}).json()
         assert result["iban_valid"]

@@ -66,13 +66,15 @@ def main() -> None:
     nl.add_argument("--state-dir", type=Path, default=Path("/var/lib/openiban/nl-updates"))
     pl = commands.add_parser("update-pl", help="Check and safely update the Polish EWIB snapshot")
     pl.add_argument("--state-dir", type=Path, default=Path("/var/lib/openiban/pl-updates"))
+    ch = commands.add_parser("update-ch", help="Check and safely update the Swiss SIX snapshot")
+    ch.add_argument("--state-dir", type=Path, default=Path("/var/lib/openiban/ch-updates"))
     args = parser.parse_args()
     engine = build_engine()
     try:
         if args.command == "init-db":
             initialize(engine)
             output = {"status": "initialized"}
-        elif args.command in ("update-nl", "update-pl"):
+        elif args.command in ("update-nl", "update-pl", "update-ch"):
             from openiban.directory_updates import update_directory
 
             output = update_directory(engine, args.state_dir, args.command[-2:].upper())
