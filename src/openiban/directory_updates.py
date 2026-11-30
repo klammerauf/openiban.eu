@@ -31,12 +31,14 @@ def update_nl(engine, state_dir: Path) -> dict:
 
 
 def update_directory(engine, state_dir: Path, country: str) -> dict:
-    minimum, maximum = {"NL": (50, 1000), "PL": (2000, 6000)}[country]
+    minimum, maximum = {"NL": (50, 1000), "PL": (2000, 6000), "CH": (500, 3000)}[country]
     with locked(state_dir):
         content, url = download_directory(country)
         parsed = parse_directory(country, content)
         now = datetime.now(UTC)
-        if country == "NL" and (not parsed.published_on or parsed.published_on > now.date()):
+        if country in ("NL", "CH") and not parsed.published_on:
+            raise ValueError("Missing official source date.")
+        if country == "NL" and parsed.published_on > now.date():
             raise ValueError("Missing or future Dutch publication date.")
         with engine.connect() as conn:
             previous = conn.execute(
@@ -44,7 +46,14 @@ def update_directory(engine, state_dir: Path, country: str) -> dict:
             ).scalar_one()
             old = conn.execute(select(versions).where(versions.c.id == previous)).mappings().first()
             old_records = {
-                r.bank_code: (r.name, r.bic)
+                r.bank_code: (
+                    r.name,
+                    r.bic,
+                    r.postal_code,
+                    r.city,
+                    r.change_flag,
+                    r.successor_bank_code,
+                )
                 for r in conn.execute(select(records).where(records.c.dataset_id == previous))
             }
             imported_from = conn.execute(
@@ -54,8 +63,18 @@ def update_directory(engine, state_dir: Path, country: str) -> dict:
             ).scalar_one_or_none()
         valid_from = parsed.published_on or imported_from or now.date()
         if old and parsed.published_on and parsed.published_on < old["valid_from"]:
-            raise ValueError("Dutch source date moved backwards; review required.")
-        new_records = {r.bank_code: (r.name, r.bic) for r in parsed.records}
+            raise ValueError("Directory source date moved backwards; review required.")
+        new_records = {
+            r.bank_code: (
+                r.name,
+                r.bic,
+                r.postal_code,
+                r.city,
+                r.change_flag,
+                r.successor_bank_code,
+            )
+            for r in parsed.records
+        }
         changed = sum(
             old_records.get(k) != new_records.get(k)
             for k in old_records.keys() | new_records.keys()
@@ -70,6 +89,14 @@ def update_directory(engine, state_dir: Path, country: str) -> dict:
             path = Path(temporary) / "snapshot"
             path.write_bytes(content)
             staged = stage_directory(engine, country, path, valid_from, date.max, url)
+        if valid_from > now.date():
+            return {
+                "status": "staged",
+                "version": staged["version"],
+                "valid_from": valid_from,
+                "bank_rows": len(new_records),
+                "source_url": url,
+            }
         # Serialize activation and freshness in one transaction. Lock the country
         # row before comparing, including bootstrap where previous is None.
         with engine.begin() as conn:
