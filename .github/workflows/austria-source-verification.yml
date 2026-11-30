@@ -46,13 +46,17 @@ jobs:
                   continue
           else:
               raise ValueError("Unknown encoding")
-          print("encoding:", encoding, "first physical lines:", repr(decoded.splitlines()[:5]))
-          for delimiter in (";", ",", "\t", "|"):
-              rows = list(csv.reader(io.StringIO(decoded), delimiter=delimiter))
-              print("delimiter:", repr(delimiter), "rows:", len(rows), "column counts:", sorted({len(row) for row in rows}))
-          raise SystemExit(0)
-          rows = list(csv.reader(io.StringIO(decoded), dialect, strict=True))
-          print("encoding:", encoding, "delimiter:", repr(dialect.delimiter))
-          print("rows:", len(rows), "column counts:", sorted({len(row) for row in rows}))
-          print("first rows:", repr(rows[:3]))
+          rows = list(csv.reader(io.StringIO(decoded), delimiter=";", strict=True))
+          print("encoding:", encoding)
+          print("first rows:", repr(rows[:12]))
+          print("last rows:", repr(rows[-3:]))
+          from collections import Counter
+          for i, row in enumerate(rows):
+              if len(row) == 22:
+                  print("header index:", i, "header:", repr(row))
+                  body = [r for r in rows[i+1:] if len(r) == 22]
+                  for j, field in enumerate(row):
+                      counts = Counter(r[j] for r in body)
+                      print(j, repr(field), "distinct", len(counts), "empty", counts[""], "examples", repr(counts.most_common(4)))
+                  break
           PY
