@@ -7,16 +7,12 @@ from zoneinfo import ZoneInfo
 
 
 def test_directory_monitor(tmp_path):
-    module = runpy.run_path(
-        str(Path(__file__).parents[1] / "deployment/notifications/notify.py")
-    )
+    module = runpy.run_path(str(Path(__file__).parents[1] / "deployment/notifications/notify.py"))
     check = module["directory_problems"]
     globals_ = check.__globals__
     database = tmp_path / "monitor.db"
     globals_["DATABASE"] = database
-    globals_["run"] = lambda args: SimpleNamespace(
-        returncode=1 if args[1] == "is-failed" else 0
-    )
+    globals_["run"] = lambda args: SimpleNamespace(returncode=1 if args[1] == "is-failed" else 0)
     now = datetime.now(UTC)
     today = datetime.now(ZoneInfo("Europe/Berlin")).date()
     with sqlite3.connect(database) as db:
