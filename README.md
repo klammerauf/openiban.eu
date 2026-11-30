@@ -1,7 +1,7 @@
 # OpenIBAN.eu
 
 Independent, non-commercial project for IBAN validation and bank data lookup for
-DE, ES, CH, PL, LT, BE, CZ, LV, SI, GR and NL. The API uses
+DE, AT, ES, CH, PL, LT, BE, CZ, LV, SI, GR and NL. The API uses
 FastAPI, versioned Bundesbank data and automatic updates. No ERP dependency.
 
 ## Use the public service without installing it
@@ -35,7 +35,7 @@ below are intended for development and self-hosting.
 
 ## Features
 
-- IBANs from the eleven listed countries: remove spaces, uppercase ASCII letters,
+- IBANs from the listed countries: remove spaces, uppercase ASCII letters,
   validate country format/length and MOD-97.
 - Return bank name, BIC, BLZ, postal code and city from the active Bundesbank dataset.
 - Distinguish unknown/deleted bank codes, missing data and expired data.
@@ -152,7 +152,7 @@ Validation results return HTTP 200, including invalid IBANs or missing bank data
 HTTP 422 indicates an invalid request format, 413 an oversized body, and 400
 unsupported query parameters. Clients must evaluate the result fields.
 `GET /v1/countries` lists the countries enabled in the deployed API. This release
-enables Germany (DE), the Netherlands (NL), and Poland (PL).
+enables Germany (DE), the Netherlands (NL), Poland (PL), Switzerland (CH), and Austria (AT).
 
 ## Tests
 
@@ -193,3 +193,5 @@ available through the local maintainer CLI and systemd timers. Installation,
 thresholds, monitoring and rollback: [deployment/auto-update/README.md](deployment/auto-update/README.md).
 
 Dutch recurring import and deployment: [NL guide](docs/netherlands-source-review.md).
+
+Austrian recurring import and deployment: [AT guide](docs/austria-source-review.md).

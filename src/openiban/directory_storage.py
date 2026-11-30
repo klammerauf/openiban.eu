@@ -235,8 +235,8 @@ def lookup_directory(
             "source_url": "https://www.nbp.pl/" if country == "PL" else version["source_url"],
             "imported_at": version["imported_at"],
         }
-        if country in ("NL", "PL", "CH"):
-            from openiban.directory_updates import NL_DISCLAIMER
+        if country in ("NL", "PL", "CH", "AT"):
+            from openiban.directory_updates import AT_DISCLAIMER, NL_DISCLAIMER
 
             checked = (
                 conn.execute(
@@ -247,11 +247,12 @@ def lookup_directory(
                 .mappings()
                 .first()
             )
-            info["published_on"] = version["valid_from"] if country == "NL" else None
+            info["published_on"] = version["valid_from"] if country in ("NL", "AT") else None
             info["checked_at"] = checked["checked_at"] if checked else None
-            info["disclaimer"] = NL_DISCLAIMER if country == "NL" else None
+            info["disclaimer"] = {"NL": NL_DISCLAIMER, "AT": AT_DISCLAIMER}.get(country)
             if (
                 not checked
+                or (country == "AT" and ((on_date or today()) - version["valid_from"]).days > 7)
                 or (
                     (on_date or today()) - datetime.fromisoformat(checked["checked_at"]).date()
                 ).days

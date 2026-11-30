@@ -10,7 +10,7 @@ from openpyxl import Workbook
 from sqlalchemy import select
 
 from openiban.api import create_app
-from openiban.directories import MAX_BYTES, SOURCES, parse_directory
+from openiban.directories import AT_HEADERS, MAX_BYTES, SOURCES, parse_directory
 from openiban.directory_download import OfficialRedirects, discover_url, validate_url
 from openiban.directory_storage import (
     activate_directory,
@@ -54,6 +54,28 @@ BE_HEADER = [
 
 
 def content(country):
+    if country == "AT":
+        row = [""] * 22
+        for index, value in {
+            0: "Hauptanstalt",
+            1: "100",
+            2: "00100",
+            6: "Synthetic Bank Österreich",
+            8: "1010",
+            9: "Wien",
+            18: "TESTAT22",
+        }.items():
+            row[index] = value
+        return (
+            "Synthetic notice\nSynthetic copyright\nSynthetic source\n\n"
+            + "SEPA-Verzeichnis-Abfrage vom "
+            + today().strftime("%d.%m.%Y")
+            + "\n"
+            + ";".join(AT_HEADERS)
+            + "\n"
+            + ";".join(row)
+            + "\n"
+        ).encode("cp1252")
     if country == "ES":
         return (
             "CÓDIGO EUROPEO,LEI,NOMBRE,CATEGORÍA,DIRECCIÓN,INFORME,"
@@ -251,7 +273,7 @@ def test_stage_activation_idempotency_and_country_isolation(engine, tmp_path, co
     activate_directory(engine, country, result["version"], review_note="Synthetic source review")
     code = parse_directory(country, content(country)).records[0].bank_code
     info, bank = lookup_directory(engine, country, code)
-    if country in ("NL", "PL", "CH"):
+    if country in ("NL", "PL", "CH", "AT"):
         assert info["status"] == "expired" and bank is None
     else:
         assert bank["name"].startswith("Synthetic Bank")
@@ -340,6 +362,7 @@ def iban(country, bban):
 
 
 EXAMPLES = {
+    "AT": "00100" + "0" * 11,
     "ES": "0011" + "0" * 16,
     "NL": "TEST" + "0" * 10,
     "CH": "00100" + "0" * 12,
@@ -368,7 +391,7 @@ def test_international_mod97_and_local_bank_api(engine, tmp_path, country):
         assert response["iban_valid"] and response["bank_lookup_status"] == "unavailable"
         activate_directory(engine, country, version, review_note="Synthetic source test")
         response = client.post("/v1/validate", json={"iban": value}).json()
-        if country in ("NL", "PL", "CH"):
+        if country in ("NL", "PL", "CH", "AT"):
             assert response["bank_lookup_status"] == "stale"
         else:
             assert response["bank_lookup_status"] == "found"

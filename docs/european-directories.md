@@ -179,3 +179,8 @@ and the remaining questions above must be reviewed before public activation.
 The publisher granted conditional permission, as supplied by the maintainer.
 See [Dutch source review and recurring import](netherlands-source-review.md)
 for attribution, disclaimer, metadata, safety checks and server installation.
+
+## Austria: OeNB directory
+
+Verified original CSV, versioned daily updater and deployment instructions:
+[Austria source review](austria-source-review.md).

@@ -124,7 +124,7 @@ class RequestBoundary:
         await self.app(scope, bounded_receive, no_cache)
 
 
-RELEASE_COUNTRIES = ("DE", "NL", "PL", "CH")
+RELEASE_COUNTRIES = ("DE", "NL", "PL", "CH", "AT")
 
 
 def create_app(
@@ -220,7 +220,7 @@ def create_app(
             return response
         if bank is None:
             response.bank_lookup_status = "not_found"
-            response.bank_code_valid = None if country == "NL" else False
+            response.bank_code_valid = None if country in ("NL", "AT") else False
         elif bank["change_flag"] == "D":
             response.bank_lookup_status = "deleted"
             response.bank_code_valid = False
