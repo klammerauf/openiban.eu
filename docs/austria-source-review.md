@@ -5,7 +5,8 @@ CSV: https://www.oenb.at/docroot/downloads_observ/sepa-zv-vz_gesamt.csv
 
 Live download on 30 November 2026: 207431 bytes, Windows-1252, semicolon,
 three notice lines, blank line, dated snapshot heading, 22-column header and
-875 distinct five-digit bank codes, 869 with a BIC. No ETag or Last-Modified.
+875 distinct bank codes, 869 with a BIC. Two source codes (100 and 1000)
+require left-padding to five digits (00100, 01000). No ETag or Last-Modified.
 Include all unique bank codes, including additional codes without an institution
 type; do not deduplicate by institution ID or BIC. Missing BICs remain null.
 IBAN length 20; positions 5–9 identify the bank.

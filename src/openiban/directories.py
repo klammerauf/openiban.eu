@@ -650,13 +650,13 @@ def parse_at(content: bytes) -> Directory:
         if (
             len(row) != len(AT_HEADERS)
             or row[0] not in {"Hauptanstalt", "Filiale", ""}
-            or not re.fullmatch(r"[0-9]{5}", row[2])
+            or not re.fullmatch(r"[0-9]{1,5}", row[2])
             or not re.fullmatch(r"[0-9]+", row[1])
             or not row[6].strip()
             or row[6].lstrip().startswith(("=", "+", "@"))
         ):
             raise ValueError("Invalid OeNB bank row.")
-        records.append(Record(row[2], row[6].strip(), bic(row[18]), row[8], row[9]))
+        records.append(Record(numeric(row[2], 5), row[6].strip(), bic(row[18]), row[8], row[9]))
     return Directory(records, len(records), published_on=published)
 
 

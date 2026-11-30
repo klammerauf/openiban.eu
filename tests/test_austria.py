@@ -27,6 +27,7 @@ def test_austria_parser():
     parsed = parse_directory("AT", data)
     assert parsed.published_on == today()
     assert parsed.records[0].bank_code == "00100"
+    assert parse_directory("AT", data.replace(b";00100;", b";100;")).records[0].bank_code == "00100"
     assert parsed.records[0].name == "Synthetic Bank Österreich"
     assert parsed.records[0].city == "Wien"
     assert parse_directory("AT", data.replace(b"TESTAT22", b"")).records[0].bic is None
