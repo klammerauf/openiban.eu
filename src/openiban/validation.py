@@ -44,6 +44,7 @@ def validate_german_iban(raw: str) -> Validation:
 # BBAN layouts from the SWIFT IBAN Registry and official country pages.
 COUNTRIES = {
     "DE": (22, r"[0-9]{18}", 8),
+    "AT": (20, r"[0-9]{16}", 5),
     "ES": (24, r"[0-9]{20}", 4),
     "CH": (21, r"[0-9]{5}[A-Z0-9]{12}", 5),
     "PL": (28, r"[0-9]{24}", 8),

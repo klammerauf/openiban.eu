@@ -33,6 +33,14 @@ class Source:
 
 
 SOURCES = {
+    "AT": Source(
+        "Oesterreichische Nationalbank",
+        "https://www.oenb.at/daten-und-forschung/verzeichnisse/zahlungsverkehrsverzeichnis.html",
+        "https://www.oenb.at/docroot/downloads_observ/sepa-zv-vz_gesamt.csv",
+        ("www.oenb.at",),
+        "csv",
+        r"[0-9]{5}",
+    ),
     "ES": Source(
         "Banco de España",
         "https://www.bde.es/webbe/es/estadisticas/otras-clasificaciones/clasificacion-entidades/"
@@ -589,7 +597,73 @@ def parse_nl(content: bytes) -> Directory:
     return Directory(records, len(records), published_on=published_on)
 
 
+AT_HEADERS = [
+    "Kennzeichen",
+    "Identnummer",
+    "Bankleitzahl",
+    "Institutsart",
+    "Sektor",
+    "Firmenbuchnummer",
+    "Bankenname",
+    "Straße",
+    "PLZ",
+    "Ort",
+    "Postadresse / Straße",
+    "Postadresse / PLZ",
+    "Postadresse / Ort",
+    "Postfach",
+    "Bundesland",
+    "Telefon",
+    "Fax",
+    "E-Mail",
+    "SWIFT-Code",
+    "Homepage",
+    "Gründungsdatum",
+    "LEI",
+]
+
+
+def parse_at(content: bytes) -> Directory:
+    try:
+        try:
+            decoded = content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            decoded = content.decode("cp1252")
+        rows = list(csv.reader(io.StringIO(decoded), delimiter=";", strict=True))
+    except (UnicodeError, csv.Error) as exc:
+        raise ValueError("Invalid OeNB CSV.") from exc
+    if (
+        len(rows) < 7
+        or len(rows) > MAX_ROWS + 6
+        or any(len(row) != 1 for row in rows[:3])
+        or rows[3]
+        or len(rows[4]) != 1
+        or rows[5] != AT_HEADERS
+    ):
+        raise ValueError("Unknown OeNB CSV structure.")
+    match = re.fullmatch(
+        r"SEPA-Verzeichnis-Abfrage vom ([0-9]{2}\.[0-9]{2}\.[0-9]{4})", rows[4][0]
+    )
+    if not match:
+        raise ValueError("Missing OeNB snapshot date.")
+    published = datetime.strptime(match[1], "%d.%m.%Y").date()
+    records = []
+    for row in rows[6:]:
+        if (
+            len(row) != len(AT_HEADERS)
+            or row[0] not in {"Hauptanstalt", "Filiale", ""}
+            or not re.fullmatch(r"[0-9]{5}", row[2])
+            or not re.fullmatch(r"[0-9]+", row[1])
+            or not row[6].strip()
+            or row[6].lstrip().startswith(("=", "+", "@"))
+        ):
+            raise ValueError("Invalid OeNB bank row.")
+        records.append(Record(row[2], row[6].strip(), bic(row[18]), row[8], row[9]))
+    return Directory(records, len(records), published_on=published)
+
+
 PARSERS = {
+    "AT": parse_at,
     "ES": parse_es,
     "NL": parse_nl,
     "CH": parse_ch,

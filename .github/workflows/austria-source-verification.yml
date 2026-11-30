@@ -2,61 +2,21 @@ name: Austria source verification
 on:
   pull_request:
     branches: [main]
-    paths:
-      - '.github/workflows/austria-source-verification.yml'
-permissions: {}
+permissions:
+  contents: read
 jobs:
   source:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Verify official OeNB CSV (read-only)
-        shell: bash
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.lock && pip install --no-deps -e .
+      - name: Validate live source in temporary database
         run: |
-          python3 - <<'PY'
-          import csv
-          import hashlib
-          import io
-          import urllib.request
-          from urllib.parse import urlsplit
-
-          url = "https://www.oenb.at/docroot/downloads_observ/sepa-zv-vz_gesamt.csv"
-
-          class OfficialRedirects(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  parsed = urlsplit(newurl)
-                  if parsed.scheme != "https" or parsed.netloc != "www.oenb.at":
-                      raise ValueError("Unexpected redirect")
-                  return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-          opener = urllib.request.build_opener(OfficialRedirects())
-          req = urllib.request.Request(url, headers={"User-Agent": "OpenIBAN.eu source verification"})
-          with opener.open(req, timeout=30) as response:
-              for header in ("Content-Type", "Content-Length", "Last-Modified", "ETag"):
-                  print(header, repr(response.headers.get(header)))
-              data = response.read(20 * 1024 * 1024 + 1)
-          if not data or len(data) > 20 * 1024 * 1024:
-              raise ValueError("Empty or oversized source")
-          print("bytes:", len(data), "sha256:", hashlib.sha256(data).hexdigest())
-          for encoding in ("utf-8-sig", "cp1252"):
-              try:
-                  decoded = data.decode(encoding)
-                  break
-              except UnicodeDecodeError:
-                  continue
-          else:
-              raise ValueError("Unknown encoding")
-          rows = list(csv.reader(io.StringIO(decoded), delimiter=";", strict=True))
-          print("encoding:", encoding)
-          print("first rows:", repr(rows[:12]))
-          print("last rows:", repr(rows[-3:]))
-          from collections import Counter
-          for i, row in enumerate(rows):
-              if len(row) == 22:
-                  print("header index:", i, "header:", repr(row))
-                  body = [r for r in rows[i+1:] if len(r) == 22]
-                  for j, field in enumerate(row):
-                      counts = Counter(r[j] for r in body)
-                      print(j, repr(field), "distinct", len(counts), "empty", counts[""], "examples", repr(counts.most_common(4)))
-                  break
-          PY
+          export OPENIBAN_DATABASE_URL=sqlite:////tmp/openiban-at-test.db
+          openiban init-db
+          openiban update-at --state-dir /tmp/openiban-at-test
+          openiban update-at --state-dir /tmp/openiban-at-test
