@@ -641,9 +641,7 @@ def parse_at(content: bytes) -> Directory:
         or rows[5] != AT_HEADERS
     ):
         raise ValueError("Unknown OeNB CSV structure.")
-    match = re.fullmatch(
-        r"SEPA-Verzeichnis-Abfrage vom ([0-9]{2}\.[0-9]{2}\.[0-9]{4})", rows[4][0]
-    )
+    match = re.fullmatch(r"SEPA-Verzeichnis-Abfrage vom ([0-9]{2}\.[0-9]{2}\.[0-9]{4})", rows[4][0])
     if not match:
         raise ValueError("Missing OeNB snapshot date.")
     published = datetime.strptime(match[1], "%d.%m.%Y").date()

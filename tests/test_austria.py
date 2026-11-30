@@ -16,8 +16,7 @@ def snapshot():
     row = lines[-1]
     return (
         b"\n".join(
-            lines[:-1]
-            + [row.replace(b"00100", f"{i:05d}".encode()) for i in range(100, 600)]
+            lines[:-1] + [row.replace(b"00100", f"{i:05d}".encode()) for i in range(100, 600)]
         )
         + b"\n"
     )

@@ -17,6 +17,21 @@ jobs:
       - name: Validate live source in temporary database
         run: |
           export OPENIBAN_DATABASE_URL=sqlite:////tmp/openiban-at-test.db
+          python - <<'PY'
+          import csv, io, re
+          from openiban.directories import BIC, SOURCES
+          from openiban.directory_download import fetch
+          data = fetch("AT", SOURCES["AT"].download)
+          rows = list(csv.reader(io.StringIO(data.decode("cp1252")), delimiter=";", strict=True))
+          for i, r in enumerate(rows[6:], 7):
+              if len(r) != 22:
+                  print("bad width", i, len(r))
+                  continue
+              if not re.fullmatch(r"[0-9]{5}", r[2]) or not re.fullmatch(r"[0-9]+", r[1]) or r[0] not in {"Hauptanstalt", "Filiale", ""} or not r[6].strip() or r[6].lstrip().startswith(("=", "+", "@")):
+                  print("bad row", i, repr([r[0], r[1], r[2], r[6]]))
+              if r[18] and not BIC.fullmatch(r[18]):
+                  print("bad bic", i, repr(r[2]), repr(r[18]))
+          PY
           openiban init-db
           openiban update-at --state-dir /tmp/openiban-at-test
           openiban update-at --state-dir /tmp/openiban-at-test
