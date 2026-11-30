@@ -6,12 +6,15 @@ import getpass
 import json
 import os
 import smtplib
+import sqlite3
 import ssl
 import subprocess
 import tempfile
 import time
+from datetime import UTC, date, datetime
 from email.message import EmailMessage
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 CONFIG = Path("/etc/openiban/notifications.json")
 STATE = Path("/var/lib/openiban-notify/state.json")
@@ -44,6 +47,58 @@ def send(config, subject, body):
 
 def run(args):
     return subprocess.run(args, capture_output=True, text=True, timeout=60)
+
+
+DIRECTORIES = ("nl", "pl", "ch", "at")
+DATABASE = Path("/var/lib/openiban/openiban.db")
+
+
+def directory_problems():
+    issues = []
+    now = datetime.now(UTC)
+    today = datetime.now(ZoneInfo("Europe/Berlin")).date()
+
+    for country in DIRECTORIES:
+        unit = "openiban-" + country + "-update"
+        if run(["systemctl", "is-failed", unit + ".service"]).returncode == 0:
+            issues.append(unit + ".service has failed.")
+        if run(["systemctl", "is-active", unit + ".timer"]).returncode:
+            issues.append(unit + ".timer is not active.")
+
+    try:
+        db = sqlite3.connect(DATABASE.as_uri() + "?mode=ro", uri=True, timeout=10)
+        try:
+            for country in DIRECTORIES:
+                code = country.upper()
+                row = db.execute(
+                    """
+                    SELECT v.valid_from, v.valid_until, c.checked_at
+                    FROM directory_active a
+                    JOIN directory_versions v ON v.id = a.dataset_id
+                    LEFT JOIN directory_checks c
+                      ON c.country = a.country AND c.dataset_id = v.id
+                    WHERE a.country = ?
+                    """,
+                    (code,),
+                ).fetchone()
+                if row is None:
+                    issues.append(code + ": No active dataset.")
+                    continue
+                valid_from, valid_until, checked = row
+                if not checked:
+                    issues.append(code + ": No successful data check.")
+                elif (now - datetime.fromisoformat(checked)).total_seconds() > 48 * 3600:
+                    issues.append(code + ": Last successful check is older than 48 hours.")
+                if not date.fromisoformat(valid_from) <= today <= date.fromisoformat(valid_until):
+                    issues.append(code + ": Dataset is not valid.")
+                if code == "AT" and (today - date.fromisoformat(valid_from)).days > 7:
+                    issues.append("AT: Source snapshot is older than seven days.")
+        finally:
+            db.close()
+    except (sqlite3.Error, ValueError, TypeError):
+        issues.append("Could not check country directory status.")
+
+    return issues
 
 
 def problems():
@@ -83,6 +138,7 @@ def problems():
     backups = list(Path("/var/backups/openiban").glob("openiban-*.db"))
     if not backups or time.time() - max(p.stat().st_mtime for p in backups) > 36 * 3600:
         issues.append("No local database backup within the last 36 hours.")
+    issues.extend(directory_problems())
     return sorted(set(issues))
 
 
